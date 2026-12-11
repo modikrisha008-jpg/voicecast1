@@ -1,7 +1,138 @@
 {% extends 'base.html' %}
+
 {% block title %}New idea · VoiceCast{% endblock %}
-{% block content %}<div class="container-xl app-page py-4 py-lg-5"><div class="page-heading"><a class="back-link" href="{% url 'dashboard' %}">← Back to overview</a><div class="section-kicker mt-3">VOICE WORKSPACE</div><h1 class="page-title">Get the idea out of your head.</h1><p class="text-muted">Talk naturally. A rough first pass is perfect.</p></div>
-<div class="row g-4 mt-1"><div class="col-lg-8"><div class="panel-card workspace-card"><form method="post" id="idea-form">{% csrf_token %}<div class="row g-3"><div class="col-md-8"><label for="{{ form.title.id_for_label }}" class="form-label">{{ form.title.label }}</label>{{ form.title }}</div><div class="col-md-4"><label for="{{ form.language.id_for_label }}" class="form-label">Language</label>{{ form.language }}</div><div class="col-12"><div class="d-flex justify-content-between align-items-center"><label for="{{ form.transcript.id_for_label }}" class="form-label">Your brain-dump</label><span class="word-count small text-muted" data-count-for="{{ form.transcript.id_for_label }}">0 words</span></div>{{ form.transcript }}{% for error in form.transcript.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div></div>
-<div class="recording-row mt-3"><button type="button" class="mic-button" data-voice-start="{{ form.transcript.id_for_label }}" aria-label="Start voice input"><span class="mic-glyph">●</span></button><div class="flex-grow-1"><strong data-voice-status aria-live="polite">Tap to speak</strong><small>Browser speech recognition · review your transcript before saving</small></div><button type="button" class="btn btn-outline-secondary btn-sm d-none" data-voice-stop>Stop recording</button><button type="button" class="btn btn-link btn-sm" data-clear-target="{{ form.transcript.id_for_label }}">Clear text</button></div><div class="privacy-inline mt-3">Recording begins only when you tap the microphone. Your browser's speech service may process audio according to its own settings. VoiceCast saves the transcript, not raw audio. If Gemini is configured, the transcript is sent to Gemini to make drafts.</div>
-<div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mt-4"><span class="small text-muted">You can edit every draft before approval.</span><button class="btn btn-primary vc-btn-primary btn-lg" type="submit">Create four drafts <span aria-hidden="true">→</span></button></div></form></div></div>
-<div class="col-lg-4"><div class="side-tip"><div class="tip-star">✦</div><div class="section-kicker">A LITTLE PROMPT</div><h2>Start with what you noticed.</h2><p>What surprised you? Who would benefit? Is there an example or next step you want people to remember?</p></div><div class="mini-list mt-3"><strong>Your drafts will include</strong><div>◌ LinkedIn post</div><div>◌ X thread</div><div>◌ Reel script</div><div>◌ Blog post</div></div></div></div></div>{% endblock %}
+
+{% block content %}
+<div class="container-xl app-page py-4 py-lg-5">
+
+  <div class="page-heading">
+    <a class="back-link" href="{% url 'dashboard' %}">← Back to overview</a>
+    <div class="section-kicker mt-3">VOICE WORKSPACE</div>
+    <h1 class="page-title">Get the idea out of your head.</h1>
+    <p class="text-muted">Talk naturally. A rough first pass is perfect.</p>
+  </div>
+
+  <div class="row g-4 mt-1">
+
+    <div class="col-lg-8">
+      <div class="panel-card workspace-card">
+        <form method="post" id="idea-form">
+          {% csrf_token %}
+
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label for="{{ form.title.id_for_label }}" class="form-label">
+                {{ form.title.label }}
+              </label>
+              {{ form.title }}
+            </div>
+
+            <div class="col-md-4">
+              <label for="{{ form.language.id_for_label }}" class="form-label">
+                Language
+              </label>
+              {{ form.language }}
+            </div>
+
+            <div class="col-12">
+              <div class="d-flex justify-content-between align-items-center">
+                <label for="{{ form.transcript.id_for_label }}" class="form-label">
+                  Your brain-dump
+                </label>
+
+                <span
+                  class="word-count small text-muted"
+                  data-count-for="{{ form.transcript.id_for_label }}"
+                >
+                  0 words
+                </span>
+              </div>
+
+              {{ form.transcript }}
+
+              {% for error in form.transcript.errors %}
+                <div class="text-danger small">{{ error }}</div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="recording-row mt-3">
+            <button
+              type="button"
+              class="mic-button"
+              data-voice-start="{{ form.transcript.id_for_label }}"
+              aria-label="Start voice input"
+            >
+              <span class="mic-glyph">●</span>
+            </button>
+
+            <div class="flex-grow-1">
+              <strong data-voice-status aria-live="polite">
+                Voice input ready. Tap the microphone to speak.
+              </strong>
+              <small>
+                Browser speech recognition · review your transcript before continuing
+              </small>
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm d-none"
+              data-voice-stop
+            >
+              Stop recording
+            </button>
+
+            <button
+              type="button"
+              class="btn btn-link btn-sm"
+              data-clear-target="{{ form.transcript.id_for_label }}"
+            >
+              Clear text
+            </button>
+          </div>
+
+          <div class="privacy-inline mt-3">
+            Recording begins only when you tap the microphone. Your browser's
+            speech service may process audio according to its own settings.
+            VoiceCast saves the transcript, not raw audio. If Gemini is configured,
+            the transcript is sent to Gemini to prepare the brief and drafts.
+          </div>
+
+          <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mt-4">
+            <span class="small text-muted">
+              You can review your brief before creating drafts.
+            </span>
+
+            <button class="btn btn-primary vc-btn-primary btn-lg" type="submit">
+              Review my brief
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="side-tip">
+        <div class="tip-star">✦</div>
+        <div class="section-kicker">A LITTLE PROMPT</div>
+        <h2>Start with what you noticed.</h2>
+        <p>
+          What surprised you? Who would benefit? Is there an example or next step
+          you want people to remember?
+        </p>
+      </div>
+
+      <div class="mini-list mt-3">
+        <strong>Your drafts will include</strong>
+        <div>◌ LinkedIn post</div>
+        <div>◌ X thread</div>
+        <div>◌ Reel script</div>
+        <div>◌ Blog post</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

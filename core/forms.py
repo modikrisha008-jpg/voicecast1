@@ -91,3 +91,22 @@ class ProfileSettingsForm(BootstrapFieldsMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.style_fields()
+
+from django import forms
+
+
+class BriefReviewForm(forms.Form):
+    title = forms.CharField(
+        max_length=160,
+        required=False,
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Brief ka title",
+        }),
+    )
+    brief = forms.CharField(
+        widget=forms.Textarea(attrs={
+            "class": "form-control",
+            "rows": 8,
+        }),
+    )

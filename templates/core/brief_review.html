@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="mx-auto" style="max-width: 760px;">
+    <h1 class="mb-2">Review your brief</h1>
+    <p class="text-muted">
+      Drafts banane se pehle brief ko edit karke apni baat sahi kar lo.
+    </p>
+
+    <form method="post">
+      {% csrf_token %}
+
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.title.id_for_label }}">Title</label>
+        {{ form.title }}
+        {{ form.title.errors }}
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.brief.id_for_label }}">Brief</label>
+        {{ form.brief }}
+        {{ form.brief.errors }}
+      </div>
+
+      <button class="btn btn-primary" type="submit">
+        Confirm brief and create drafts
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

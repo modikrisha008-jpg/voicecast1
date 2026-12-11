@@ -34,6 +34,10 @@ class IdeaSession(models.Model):
     title = models.CharField(max_length=180, default="Untitled idea")
     transcript = models.TextField(blank=True)
     brief = models.JSONField(default=dict, blank=True)
+    language = models.CharField(
+    max_length=20,
+    default="English",
+)
     archived = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -59,6 +63,8 @@ class PlatformDraft(models.Model):
     approved_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    evidence = models.JSONField(default=list, blank=True)
+    needs_confirmation = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["created_at"]
