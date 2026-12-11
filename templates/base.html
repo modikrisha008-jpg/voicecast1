@@ -1,0 +1,48 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1530">
+  <title>{% block title %}VoiceCast{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/voicecast.css' %}">
+  <link rel="stylesheet" href="{% static 'css/theme.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<a class="visually-hidden-focusable p-2 d-block" href="#main">Skip to content</a>
+<nav class="navbar navbar-expand-lg vc-navbar sticky-top">
+  <div class="container-xl">
+    <a class="navbar-brand vc-brand" href="{% url 'home' %}"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span> VoiceCast</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="mainNav">
+      {% if user.is_authenticated %}
+      <ul class="navbar-nav ms-lg-5 me-auto gap-lg-2">
+        <li class="nav-item"><a class="nav-link" href="{% url 'dashboard' %}">Overview</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'workspace' %}">Create</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'history' %}">Library</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'calendar' %}">Calendar</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'brand_settings' %}">Brand voice</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'settings_page' %}">Settings</a></li>
+      </ul>
+      <div class="d-flex align-items-center gap-3 py-2">
+        <span class="small text-secondary">{{ user.first_name|default:user.username }}</span>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">Log out</button></form>
+      </div>
+      {% else %}
+      <div class="ms-auto d-flex align-items-center gap-2 py-2"><a class="btn btn-link text-decoration-none" href="{% url 'login' %}">Log in</a><a class="btn btn-primary vc-btn-primary" href="{% url 'signup' %}">Create free account</a></div>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+{% if messages %}<div class="container-xl pt-3">{% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>{% endfor %}</div>{% endif %}
+<main id="main">{% block content %}{% endblock %}</main>
+<footer class="vc-footer"><div class="container-xl d-flex flex-column flex-md-row justify-content-between gap-2"><span>VoiceCast <span class="text-muted">· Say it once. Shape it for every channel.</span></span><span class="text-muted">Your ideas stay yours. Review before sharing.</span></div></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
+<script src="{% static 'js/voicecast.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

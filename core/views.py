@@ -1,0 +1,232 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth import logout
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView, LogoutView
+from django.db.models import Q
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse_lazy
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+from .forms import BootstrapAuthenticationForm, BrandProfileForm, DraftForm, IdeaInputForm, ProfileSettingsForm, SignUpForm
+from .models import BrandProfile, IdeaSession, PlatformDraft, Profile
+from .services import generate_content
+
+def home(request):
+    return render(request, "core/home.html")
+
+def signup(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    form = SignUpForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        Profile.objects.create(user=user, display_name=user.first_name)
+        BrandProfile.objects.create(user=user)
+        login(request, user)
+        messages.success(request, "Your VoiceCast workspace is ready.")
+        return redirect("dashboard")
+    return render(request, "registration/signup.html", {"form": form})
+
+class VoiceCastLoginView(LoginView):
+    template_name = "registration/login.html"
+    form_class = BootstrapAuthenticationForm
+    redirect_authenticated_user = True
+
+class VoiceCastLogoutView(LogoutView):
+    next_page = reverse_lazy("home")
+
+@login_required
+def dashboard(request):
+    sessions = IdeaSession.objects.filter(user=request.user, archived=False)[:6]
+    drafts = PlatformDraft.objects.filter(user=request.user)
+    brand, _ = BrandProfile.objects.get_or_create(user=request.user)
+    return render(request, "core/dashboard.html", {"sessions": sessions, "draft_count": drafts.count(), "approved_count": drafts.filter(status="Approved").count(), "scheduled_count": drafts.filter(status="Scheduled").count(), "brand": brand})
+
+@login_required
+def workspace(request):
+    form = IdeaInputForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        transcript = form.cleaned_data["transcript"].strip()
+        brand, _ = BrandProfile.objects.get_or_create(user=request.user)
+        language = form.cleaned_data["language"]
+        result = generate_content(transcript, language, brand)
+        title = form.cleaned_data["title"].strip() or " ".join(transcript.split()[:7]).strip(".,!?;:") or "Untitled idea"
+        session = IdeaSession.objects.create(user=request.user, title=title[:180], transcript=transcript, brief=result.get("brief", {}))
+        for platform, label in PlatformDraft.PLATFORMS:
+            PlatformDraft.objects.create(user=request.user, idea_session=session, platform=platform, content=result["drafts"].get(platform, ""))
+        brand.preferred_language = language
+        brand.save(update_fields=["preferred_language", "updated_at"])
+        if result.get("mode") == "demo":
+            messages.info(request, "Demo mode: local sample drafts created. Add Gemini API settings to enable Gemini generation.")
+        else:
+            messages.success(request, "Your four platform drafts are ready for review.")
+        return redirect("session_detail", pk=session.pk)
+    return render(request, "core/workspace.html", {"form": form})
+
+@login_required
+def session_detail(request, pk):
+    session = get_object_or_404(IdeaSession, pk=pk, user=request.user)
+    return render(request, "core/session_detail.html", {"session": session, "drafts": session.drafts.filter(user=request.user)})
+
+@login_required
+@require_POST
+def update_draft(request, pk):
+    draft = get_object_or_404(PlatformDraft, pk=pk, user=request.user)
+    old_content = draft.content
+    form = DraftForm(request.POST, instance=draft)
+    if form.is_valid():
+        saved = form.save(commit=False)
+        saved.edited_by_user = True
+        if saved.content != old_content and saved.human_approved:
+            saved.status = "Needs review"
+            saved.human_approved = False
+            saved.approved_at = None
+            saved.scheduled_at = None
+        saved.save()
+        if request.POST.get("action") == "approve":
+            saved.status = "Approved"
+            saved.human_approved = True
+            saved.approved_at = timezone.now()
+            saved.scheduled_at = None
+            saved.save(update_fields=["status", "human_approved", "approved_at", "scheduled_at", "updated_at"])
+            messages.success(request, f"{saved.get_platform_display()} draft approved.")
+        else:
+            messages.success(request, "Draft saved.")
+    else:
+        messages.error(request, "Please check the draft and try again.")
+    return redirect("session_detail", pk=draft.idea_session_id)
+
+@login_required
+@require_POST
+def schedule_draft(request, pk):
+    draft = get_object_or_404(PlatformDraft, pk=pk, user=request.user)
+    if not draft.human_approved:
+        messages.error(request, "Approve this draft before scheduling it.")
+        return redirect("session_detail", pk=draft.idea_session_id)
+    try:
+        scheduled_at = datetime.fromisoformat(request.POST.get("scheduled_at", "").strip())
+        tz_name = request.POST.get("time_zone", "Asia/Kolkata").strip() or "Asia/Kolkata"
+        tz = ZoneInfo(tz_name)
+        if timezone.is_naive(scheduled_at):
+            scheduled_at = timezone.make_aware(scheduled_at, tz)
+        if scheduled_at <= timezone.now():
+            raise ValueError("Schedule time must be in the future.")
+        draft.scheduled_at, draft.time_zone, draft.status = scheduled_at, tz_name, "Scheduled"
+        draft.save(update_fields=["scheduled_at", "time_zone", "status", "updated_at"])
+        messages.success(request, "Added to your calendar. This saves a schedule only; it does not publish externally.")
+    except (ValueError, ZoneInfoNotFoundError):
+        messages.error(request, "Enter a valid date, time, and time zone.")
+    return redirect("session_detail", pk=draft.idea_session_id)
+
+@login_required
+@require_POST
+def regenerate_session(request, pk):
+    session = get_object_or_404(IdeaSession, pk=pk, user=request.user)
+    instruction = request.POST.get("instruction", "").strip()[:1000]
+    if not instruction:
+        messages.info(request, "Add a short voice-edit or text instruction first.")
+        return redirect("session_detail", pk=pk)
+    brand, _ = BrandProfile.objects.get_or_create(user=request.user)
+    result = generate_content(session.transcript, brand.preferred_language, brand, instruction)
+    session.brief = result.get("brief", session.brief)
+    session.save(update_fields=["brief", "updated_at"])
+    changed = 0
+    for draft in session.drafts.filter(user=request.user):
+        if draft.edited_by_user or draft.human_approved:
+            continue
+        draft.content = result["drafts"].get(draft.platform, draft.content)
+        draft.save(update_fields=["content", "updated_at"])
+        changed += 1
+    messages.info(request, "Demo mode: configure Gemini for AI revisions." if result.get("mode") == "demo" else f"Regenerated {changed} draft(s). Edited and approved drafts were kept.")
+    return redirect("session_detail", pk=pk)
+
+@login_required
+@require_POST
+def toggle_archive(request, pk):
+    session = get_object_or_404(IdeaSession, pk=pk, user=request.user)
+    session.archived = not session.archived
+    session.save(update_fields=["archived", "updated_at"])
+    messages.success(request, "Idea archived." if session.archived else "Idea restored.")
+    return redirect("history")
+
+@login_required
+@require_POST
+def delete_session(request, pk):
+    session = get_object_or_404(IdeaSession, pk=pk, user=request.user)
+    session.delete()
+    messages.success(request, "Idea and its drafts deleted.")
+    return redirect("history")
+
+@login_required
+def history(request):
+    archived = request.GET.get("archived") == "1"
+    query = request.GET.get("q", "").strip()
+    sessions = IdeaSession.objects.filter(user=request.user, archived=archived)
+    if query:
+        sessions = sessions.filter(Q(title__icontains=query) | Q(transcript__icontains=query))
+    return render(request, "core/history.html", {"sessions": sessions, "query": query, "archived": archived})
+
+@login_required
+def brand_settings(request):
+    brand, _ = BrandProfile.objects.get_or_create(user=request.user)
+    form = BrandProfileForm(request.POST or None, request.FILES or None, instance=brand)
+    if request.method == "POST" and form.is_valid():
+        item = form.save(commit=False)
+        item.user = request.user
+        file_text = form.cleaned_data.get("example_file_text", "").strip()
+        if file_text:
+            item.sample_content = "\n\n".join(part for part in [item.sample_content.strip(), file_text] if part)
+        item.save()
+        messages.success(request, "Brand voice settings saved.")
+        return redirect("brand_settings")
+    return render(request, "core/brand.html", {"form": form})
+
+@login_required
+def calendar(request):
+    drafts = PlatformDraft.objects.filter(user=request.user, status="Scheduled").select_related("idea_session")
+    return render(request, "core/calendar.html", {"drafts": drafts})
+
+@login_required
+def settings_page(request):
+    profile, _ = Profile.objects.get_or_create(user=request.user, defaults={"display_name": request.user.first_name})
+    form = ProfileSettingsForm(request.POST or None, instance=profile)
+    if request.method == "POST" and form.is_valid():
+        profile = form.save()
+        request.user.first_name = profile.display_name
+        request.user.save(update_fields=["first_name"])
+        messages.success(request, "Profile settings saved.")
+        return redirect("settings_page")
+    return render(request, "core/settings.html", {"form": form})
+
+@login_required
+def export_data(request):
+    brand = BrandProfile.objects.filter(user=request.user).first()
+    sessions = []
+    for session in IdeaSession.objects.filter(user=request.user).prefetch_related("drafts"):
+        sessions.append({
+            "title": session.title, "transcript": session.transcript, "brief": session.brief,
+            "archived": session.archived, "created_at": session.created_at.isoformat(),
+            "drafts": [{"platform": d.platform, "content": d.content, "status": d.status, "scheduled_at": d.scheduled_at.isoformat() if d.scheduled_at else None} for d in session.drafts.all()],
+        })
+    data = {"account": {"username": request.user.username, "email": request.user.email}, "brand_profile": ({"brand_name": brand.brand_name, "target_audience": brand.target_audience, "content_focus": brand.content_focus, "preferred_language": brand.preferred_language, "tone": brand.tone, "phrases_to_use": brand.phrases_to_use, "phrases_to_avoid": brand.phrases_to_avoid, "sample_content": brand.sample_content} if brand else None), "ideas": sessions}
+    response = JsonResponse(data, json_dumps_params={"ensure_ascii": False, "indent": 2})
+    response["Content-Disposition"] = 'attachment; filename="voicecast-data.json"'
+    return response
+
+@login_required
+@require_POST
+def delete_account(request):
+    if request.POST.get("confirm_text", "").strip() != "DELETE":
+        messages.error(request, "Type DELETE exactly to confirm account removal.")
+        return redirect("settings_page")
+    user = request.user
+    if not user.check_password(request.POST.get("password", "")):
+        messages.error(request, "Password did not match. Your account was not deleted.")
+        return redirect("settings_page")
+    logout(request)
+    user.delete()
+    return render(request, "core/account_deleted.html")

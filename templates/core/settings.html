@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Settings · VoiceCast{% endblock %}
+{% block content %}
+<div class="container-xl app-page py-4 py-lg-5">
+  <div class="page-heading"><div class="section-kicker">ACCOUNT AND PRIVACY</div><h1 class="page-title">Settings</h1><p class="text-muted">Manage your profile and take your VoiceCast data with you.</p></div>
+  <div class="row g-4 mt-1">
+    <div class="col-lg-7">
+      <div class="panel-card"><div class="section-kicker">PROFILE</div><h2 class="panel-title mb-3">Your display name</h2><form method="post">{% csrf_token %}<label class="form-label" for="{{ form.display_name.id_for_label }}">{{ form.display_name.label }}</label>{{ form.display_name }}{% for error in form.display_name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}<button class="btn btn-primary vc-btn-primary mt-3" type="submit">Save profile</button></form></div>
+      <div class="panel-card mt-3"><div class="section-kicker">YOUR DATA</div><h2 class="panel-title">Download a copy</h2><p class="text-muted small">Export your profile, saved idea transcripts, briefs, drafts, and schedule metadata as JSON.</p><a class="btn btn-outline-primary" href="{% url 'export_data' %}">Download my data</a></div>
+    </div>
+    <div class="col-lg-5">
+      <div class="panel-card danger-card"><div class="section-kicker text-danger">ACCOUNT REMOVAL</div><h2 class="panel-title">Delete your account</h2><p class="text-muted small">This permanently deletes your VoiceCast profile, brand settings, saved ideas, transcripts, and drafts from this local database.</p><form method="post" action="{% url 'delete_account' %}" onsubmit="return confirm('This permanently deletes your account and saved data. Continue?');">{% csrf_token %}<label class="form-label small" for="confirm-text">Type DELETE to confirm</label><input class="form-control mb-3" id="confirm-text" name="confirm_text" autocomplete="off" required><label class="form-label small" for="confirm-password">Confirm your password</label><input class="form-control" type="password" id="confirm-password" name="password" autocomplete="current-password" required><button class="btn btn-outline-danger mt-3" type="submit">Delete my account</button></form></div>
+      <div class="privacy-note mt-3"><span>✦</span><div><strong>Audio is not stored</strong><small>VoiceCast saves the transcript you submit, not raw microphone audio.</small></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

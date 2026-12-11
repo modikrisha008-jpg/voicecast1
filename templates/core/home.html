@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}VoiceCast: One idea. Four drafts. Still your voice.{% endblock %}
+{% block body_class %}page-home{% endblock %}
+{% block content %}
+<section class="vx-hero">
+  <svg class="vx-wave" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110 C100 20 200 200 300 110 S500 20 600 110 S800 200 900 110 S1100 20 1200 110"/><path d="M0 140 C120 60 240 220 360 140 S600 60 720 140 S960 220 1080 140 S1160 100 1200 140"/><path d="M0 90 C150 150 250 30 400 90 S650 150 800 90 S1050 30 1200 90"/></svg>
+  <div class="container-xl"><div class="row align-items-center g-5">
+    <div class="col-lg-6">
+      <span class="vx-pill"><b></b> Hinglish-ready voice studio</span>
+      <h1 class="mt-4">One idea. Four drafts. <em>Still your voice.</em></h1>
+      <p class="vx-lead mt-4">Speak your idea in English, Hindi, or Hinglish. VoiceCast helps shape it into editable drafts for LinkedIn, X, Reels, and your blog.</p>
+      <div class="d-flex flex-wrap gap-3 mt-4"><a class="btn btn-mint btn-lg" href="{% url 'signup' %}">Start with your voice</a><a class="btn btn-ghost btn-lg" href="#how">See how it works</a></div>
+      <p class="small mt-3 mb-0" style="color:#aab0e6">The mic starts only when you tap it. Nothing is published without your approval.</p>
+    </div>
+    <div class="col-lg-6">
+      <div class="vx-mic mb-3"><div class="vx-micbtn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm6-4a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.9V22h2v-3.1A8 8 0 0 0 20 11z"/></svg></div>
+        <div class="vx-bars" aria-hidden="true">{% for n in "123456789012345678901234" %}<i></i>{% endfor %}</div><span class="vx-pill">Listening (sample)</span></div>
+      <div class="vx-draft"><div class="d-flex justify-content-between align-items-center mb-2"><strong>LinkedIn draft</strong><span class="chip chip-ok">Sample preview</span></div>
+        <p class="mb-2">Most small teams don't have an ideas problem. They have a rewriting problem.</p>
+        <p class="mb-3"><small>One thought, four formats, and the hours go. Speak it once, then edit what you get.</small></p>
+        <span class="chip chip-ok">✓ From your words</span> <span class="chip chip-warn">! Needs confirmation</span></div>
+    </div></div></div>
+</section>
+
+<section class="vx-section"><div class="container-xl">
+  <div class="vx-kicker">The problem</div><h2 class="vx-h2 mt-2" style="max-width:16em">Good ideas get lost in the rewriting.</h2>
+  <div class="row g-4 mt-3">
+    <div class="col-md-4"><div class="vx-card"><h3 class="h5">Too many versions</h3><p class="mb-0 text-secondary">Small teams have ideas but spend time rewriting each one for every platform.</p></div></div>
+    <div class="col-md-4"><div class="vx-card"><h3 class="h5">Generic tone</h3><p class="mb-0 text-secondary">Generic content often loses the speaker's tone and point of view.</p></div></div>
+    <div class="col-md-4"><div class="vx-card"><h3 class="h5">A better start</h3><p class="mb-0 text-secondary">VoiceCast turns a spoken idea into drafts you can review and edit.</p></div></div></div>
+</div></section>
+
+<section id="how" class="vx-section pt-0"><div class="container-xl">
+  <div class="vx-kicker">How it works</div><h2 class="vx-h2 mt-2">Three steps. You stay in charge.</h2>
+  <div class="row g-4 mt-3">
+    <div class="col-md-4"><div class="vx-card"><div class="vx-num">1</div><h3 class="h5">Speak or type</h3><p class="mb-0 text-secondary">Share the idea in the language that feels natural.</p></div></div>
+    <div class="col-md-4"><div class="vx-card"><div class="vx-num">2</div><h3 class="h5">Review the brief</h3><p class="mb-0 text-secondary">Check the transcript and idea brief before anything is written.</p></div></div>
+    <div class="col-md-4"><div class="vx-card"><div class="vx-num">3</div><h3 class="h5">Edit, approve, schedule</h3><p class="mb-0 text-secondary">Polish each draft, approve it, and plan a date.</p></div></div></div>
+</div></section>
+
+<section class="vx-section pt-0"><div class="container-xl">
+  <div class="vx-kicker">Four formats</div><h2 class="vx-h2 mt-2">Each draft is written for its channel.</h2>
+  <div class="row g-4 mt-3 vx-fmt">
+    <div class="col-md-6 col-lg-3"><div class="vx-card"><h3>LinkedIn</h3><p class="text-secondary mb-0">Professional, insight-led post.</p><div class="vx-sample">Most teams don't have an ideas problem...</div></div></div>
+    <div class="col-md-6 col-lg-3"><div class="vx-card"><h3>X</h3><p class="text-secondary mb-0">Concise thread with a strong opening.</p><div class="vx-sample">1/ Your best idea dies in the rewrite.</div></div></div>
+    <div class="col-md-6 col-lg-3"><div class="vx-card"><h3>Reels</h3><p class="text-secondary mb-0">Conversational script with a hook and timing cues.</p><div class="vx-sample">[0:00-0:03] "Ek idea, chaar platform."</div></div></div>
+    <div class="col-md-6 col-lg-3"><div class="vx-card"><h3>Blog</h3><p class="text-secondary mb-0">Title, headings and meta description.</p><div class="vx-sample">Title: One idea, four posts</div></div></div></div>
+</div></section>
+
+<section class="vx-section pt-0"><div class="container-xl"><div class="vx-proof"><div class="row g-4 align-items-center">
+  <div class="col-lg-6"><div class="vx-kicker" style="color:var(--mint)">Proof Mode</div><h2 class="vx-h2 mt-2">See where each claim came from.</h2>
+    <p style="color:#c7cbf0">Draft claims should link back to the source transcript where possible. If a generated claim can't be matched to what you said, it is labeled <b>Needs confirmation</b> so you decide.</p></div>
+  <div class="col-lg-6"><div class="vx-quote mb-3"><small style="color:var(--mint)">YOUR TRANSCRIPT</small><br>"Teams waste hours rewriting one idea for every platform."</div>
+    <div class="vx-claim mb-2"><span class="chip chip-ok">✓ From your words</span><br>Teams spend hours rewriting one idea for each platform.</div>
+    <div class="vx-claim"><span class="chip chip-warn">! Needs confirmation</span><br>This saves 3 hours a week. <small class="text-secondary">(You didn't say this.)</small></div></div></div></div></div></section>
+
+<section class="vx-section pt-0"><div class="container-xl"><div class="row g-4">
+  <div class="col-lg-5"><div class="vx-kicker">Privacy</div><h2 class="vx-h2 mt-2">Recording starts only when you tap.</h2></div>
+  <div class="col-lg-7"><div class="vx-card"><ul class="mb-0 text-secondary"><li>Your browser asks for microphone access only after you choose voice input.</li><li>Raw audio is not saved by this app.</li><li>Transcripts, drafts and brand settings are private to your account.</li><li>You can export your data or delete your account at any time.</li></ul></div></div></div></div></section>
+
+<section class="vx-section pt-0"><div class="container-xl" style="max-width:820px"><div class="vx-kicker">FAQ</div><h2 class="vx-h2 mt-2 mb-4">Quick answers</h2>
+<div class="accordion" id="faq">
+<div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" data-bs-toggle="collapse" data-bs-target="#f1">Does VoiceCast post for me?</button></h3><div id="f1" class="accordion-collapse collapse" data-bs-parent="#faq"><div class="accordion-body">No. Scheduling is a plan inside VoiceCast. Nothing is published externally unless an integration is configured, and you approve every draft first.</div></div></div>
+<div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" data-bs-toggle="collapse" data-bs-target="#f2">Which languages work?</button></h3><div id="f2" class="accordion-collapse collapse" data-bs-parent="#faq"><div class="accordion-body">English, Hindi and Hinglish. Voice input uses your browser's speech recognition, so support depends on your browser. You can always type instead.</div></div></div>
+<div class="accordion-item"><h3 class="accordion-header"><button class="accordion-button collapsed" data-bs-toggle="collapse" data-bs-target="#f3">Is the AI always on?</button></h3><div id="f3" class="accordion-collapse collapse" data-bs-parent="#faq"><div class="accordion-body">Without a Gemini key the app runs in clearly labeled demo mode, and demo drafts are never presented as Gemini output.</div></div></div>
+</div></div></section>
+
+<section class="container-xl pb-5"><div class="vx-cta"><h2 class="vx-h2">Say it once. Keep your voice.</h2><p style="color:#e3deff">Turn the next idea in your head into drafts you can review.</p><a class="btn btn-mint btn-lg" href="{% url 'signup' %}">Start with your voice</a></div></section>
+{% endblock %}
