@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Brand voices · VoiceCast{% endblock %}
+{% block content %}
+<div class="container-xl app-page py-4 py-lg-5">
+  <div class="page-heading d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
+    <div>
+      <div class="section-kicker">PERSONALIZE YOUR DRAFTS</div>
+      <h1 class="page-title">Your brand voices</h1>
+      <p class="text-muted mb-0">Keep a voice for each place you post, like your personal profile and your company page. Pick one each time you start an idea.</p>
+    </div>
+    <a class="btn btn-primary vc-btn-primary" href="{% url 'brand_create' %}">+ Add a brand voice</a>
+  </div>
+
+  <div class="row g-3 mt-2">
+    {% for voice in voices %}
+    <div class="col-md-6 col-xl-4">
+      <div class="panel-card voice-card h-100 d-flex flex-column{% if voice.is_default %} is-default{% endif %}">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <h2 class="panel-title m-0">{{ voice }}</h2>
+          {% if voice.is_default %}<span class="voice-default">Default</span>{% endif %}
+        </div>
+        <p class="text-muted small mt-2 mb-2">{{ voice.tone|default:'No tone set' }} · {{ voice.preferred_language }}{% if voice.preferred_language == 'Hinglish' %} ({{ voice.hinglish_level }}% Hindi){% endif %}</p>
+        <dl class="voice-facts">
+          <dt>Audience</dt><dd class="clamp-2">{{ voice.target_audience|default:'Not set yet' }}</dd>
+          <dt>Focus</dt><dd class="clamp-2">{{ voice.content_focus|default:'Not set yet' }}</dd>
+          <dt>Examples</dt><dd>{% if voice.sample_content %}{{ voice.sample_content|wordcount }} words{% else %}None yet. Adding a few helps a lot.{% endif %}</dd>
+        </dl>
+        <div class="small text-muted mt-auto mb-3">Used by {{ voice.idea_count }} idea{{ voice.idea_count|pluralize }}</div>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-sm vc-btn-soft" href="{% url 'brand_edit' voice.pk %}">Edit</a>
+          {% if not voice.is_default %}
+          <form method="post" action="{% url 'brand_make_default' voice.pk %}">{% csrf_token %}<button class="btn btn-sm vc-btn-soft" type="submit">Make default</button></form>
+          {% endif %}
+          {% if voices|length > 1 %}
+          <form method="post" action="{% url 'brand_delete' voice.pk %}" class="ms-auto"
+                onsubmit="return confirm('Delete “{{ voice|escapejs }}”? Ideas that use it will switch to {% if voice.is_default %}another voice{% else %}your default voice{% endif %}.');">
+            {% csrf_token %}<button class="btn btn-sm btn-link text-danger text-decoration-none" type="submit">Delete</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

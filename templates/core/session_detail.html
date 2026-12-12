@@ -10,6 +10,7 @@
         <div>
           <div class="section-kicker">IDEA BRIEF</div>
           <h2 class="idea-panel-title">{{ session.title }}</h2>
+          {% with voice=session.voice %}<div class="idea-voice" title="Drafts and voice edits for this idea use this brand voice">Voice: <a href="{% url 'brand_edit' voice.pk %}">{{ voice }}</a> · {{ session.language }}</div>{% endwith %}
         </div>
         <button type="button" class="btn btn-link idea-panel-link p-0" data-bs-toggle="offcanvas" data-bs-target="#brief-drawer" aria-controls="brief-drawer">Edit brief</button>
       </div>

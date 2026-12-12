@@ -30,10 +30,15 @@ class BootstrapAuthenticationForm(BootstrapFieldsMixin, AuthenticationForm):
 class IdeaInputForm(BootstrapFieldsMixin, forms.Form):
     title = forms.CharField(max_length=180, required=False, label="Idea title", widget=forms.TextInput(attrs={"placeholder": "A short name for this idea"}))
     transcript = forms.CharField(label="Your idea", widget=forms.Textarea(attrs={"rows": 7, "placeholder": "Speak or type your brain-dump here..."}))
+    brand_voice = forms.ModelChoiceField(queryset=BrandProfile.objects.none(), empty_label=None, label="Brand voice")
     language = forms.ChoiceField(choices=[("English", "English"), ("Hindi", "Hindi"), ("Hinglish", "Hinglish")], initial="Hinglish")
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        default = BrandProfile.default_for(user)
+        self.fields["brand_voice"].queryset = BrandProfile.objects.filter(user=user)
+        self.fields["brand_voice"].initial = default.pk
+        self.fields["language"].initial = default.preferred_language
         self.style_fields()
 
 class BrandProfileForm(BootstrapFieldsMixin, forms.ModelForm):
@@ -50,6 +55,9 @@ class BrandProfileForm(BootstrapFieldsMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Name first, the default switch last.
+        self.order_fields(["brand_name"] + [f for f in self.fields if f not in ("brand_name", "is_default")] + ["is_default"])
+        self.fields["preferred_language"].label = "Usual language"
         self.fields["hinglish_level"].min_value = 0
         self.fields["hinglish_level"].max_value = 100
         self.style_fields()
@@ -106,16 +114,19 @@ class BriefReviewForm(BootstrapFieldsMixin, forms.Form):
     angle = forms.CharField(required=False, max_length=500, label="Angle")
     cta = forms.CharField(max_length=300, label="Call to action")
 
+    brand_voice = forms.ModelChoiceField(queryset=BrandProfile.objects.none(), empty_label=None, label="Write the drafts in this voice")
+
     BRIEF_FIELDS = ("hook", "story", "key_points", "takeaway", "audience", "problem", "solution", "angle", "cta")
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["brand_voice"].queryset = BrandProfile.objects.filter(user=user)
         self.style_fields()
 
     @classmethod
     def initial_from(cls, session):
         brief = session.brief_data
-        initial = {"title": session.title}
+        initial = {"title": session.title, "brand_voice": session.voice.pk}
         for field in cls.BRIEF_FIELDS:
             value = brief.get(field, "")
             initial[field] = "\n".join(value) if isinstance(value, list) else value
