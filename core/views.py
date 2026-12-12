@@ -8,7 +8,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -22,7 +22,15 @@ from .forms import (
     SignUpForm,
 )
 from .models import BrandProfile, IdeaSession, PlatformDraft, Profile
-from .services import generate_content
+from .services import (
+    GeminiError,
+    ai_configured,
+    demo_brief,
+    demo_drafts,
+    generate_brief,
+    generate_drafts,
+    platforms_in,
+)
 
 
 def home(request):
@@ -89,8 +97,16 @@ def workspace(request):
 
         brand, _ = BrandProfile.objects.get_or_create(user=request.user)
 
-        # Brief review page ke liye taiyar karo.
-        result = generate_content(transcript, language, brand)
+        # Clean the spoken transcript into a brief the user can review.
+        if ai_configured():
+            try:
+                brief = generate_brief(transcript, language, brand)
+            except GeminiError as exc:
+                messages.error(request, f"{exc} Your text is still here.")
+                return render(request, "core/workspace.html", {"form": form})
+        else:
+            brief = demo_brief(transcript, language, brand)
+            messages.info(request, "Demo mode: no Gemini key is set, so this brief is a simple sample, not AI-written.")
 
         title = (
             form.cleaned_data["title"].strip()
@@ -102,7 +118,8 @@ def workspace(request):
             user=request.user,
             title=title[:180],
             transcript=transcript,
-            brief=result.get("brief", ""),
+            brief=brief,
+            language=language,
         )
 
         brand.preferred_language = language
@@ -111,6 +128,28 @@ def workspace(request):
         return redirect("brief_review", session_id=session.pk)
 
     return render(request, "core/workspace.html", {"form": form})
+
+
+def _save_drafts(session, user, drafts):
+    """Store new draft text, keeping drafts the user edited or approved. Returns (updated, kept)."""
+    updated, kept = 0, 0
+
+    for platform, content in drafts.items():
+        draft = PlatformDraft.objects.filter(idea_session=session, platform=platform).first()
+
+        if draft and (draft.edited_by_user or draft.human_approved):
+            kept += 1
+            continue
+
+        if draft:
+            draft.content = content
+            draft.status = "Needs review"
+            draft.save(update_fields=["content", "status", "updated_at"])
+        else:
+            PlatformDraft.objects.create(user=user, idea_session=session, platform=platform, content=content)
+        updated += 1
+
+    return updated, kept
 
 
 @login_required
@@ -129,57 +168,46 @@ def brief_review(request, session_id):
                 form.cleaned_data.get("title", "").strip()
                 or session.title
             )
-            session.brief = form.cleaned_data["brief"]
+            session.brief = form.brief(session.brief_data)
             session.save()
 
             brand, _ = BrandProfile.objects.get_or_create(user=request.user)
 
-            # Draft generation reviewed brief ko instruction ke roop mein use karti hai.
-            instruction = (
-                "Use this user-reviewed brief as the source of truth. "
-                "Do not add unsupported facts. Reviewed brief: "
-                f"{session.brief}"
-            )
-            result = generate_content(
-                session.transcript,
-                brand.preferred_language,
-                brand,
-                instruction,
-            )
-
-            drafts_by_platform = result.get("drafts", {})
-
-            for platform, _label in PlatformDraft.PLATFORMS:
-                content = drafts_by_platform.get(platform, "")
-
-                if content:
-                    PlatformDraft.objects.update_or_create(
-                        user=request.user,
-                        idea_session=session,
-                        platform=platform,
-                        defaults={"content": content},
+            # Drafts are written from the reviewed brief, not the raw transcript.
+            if ai_configured():
+                try:
+                    drafts = generate_drafts(
+                        session.brief,
+                        session.language,
+                        brand,
+                        transcript=session.transcript,
                     )
+                except GeminiError as exc:
+                    messages.error(request, f"{exc} Your brief is saved.")
+                    return render(request, "core/brief_review.html", {"session": session, "form": form})
+            else:
+                drafts = demo_drafts(session.transcript, session.language, brand)
 
-            if result.get("mode") == "demo":
+            updated, kept = _save_drafts(session, request.user, drafts)
+
+            if not ai_configured():
                 messages.info(
                     request,
-                    "Demo mode: local sample drafts created. "
-                    "Add Gemini API settings to enable Gemini generation.",
+                    "Demo mode: these are simple sample drafts, not AI-written. "
+                    "Add GEMINI_API_KEY to .env for real drafts.",
                 )
-            else:
+            elif kept:
                 messages.success(
                     request,
-                    "Your four platform drafts are ready for review.",
+                    f"{updated} draft(s) rewritten from your brief. "
+                    f"{kept} edited or approved draft(s) were kept as they are.",
                 )
+            else:
+                messages.success(request, "Your four platform drafts are ready for review.")
 
             return redirect("session_detail", pk=session.pk)
     else:
-        form = BriefReviewForm(
-            initial={
-                "title": session.title,
-                "brief": session.brief,
-            }
-        )
+        form = BriefReviewForm(initial=BriefReviewForm.initial_from(session))
 
     return render(
         request,
@@ -199,7 +227,7 @@ def session_detail(request, pk):
         user=request.user,
     )
 
-    drafts = session.drafts.filter(user=request.user)
+    drafts = list(session.drafts.filter(user=request.user))
 
     return render(
         request,
@@ -207,6 +235,7 @@ def session_detail(request, pk):
         {
             "session": session,
             "drafts": drafts,
+            "approved_count": sum(1 for draft in drafts if draft.human_approved),
         },
     )
 
@@ -279,7 +308,29 @@ def update_draft(request, pk):
     else:
         messages.error(request, "Please check the draft and try again.")
 
-    return redirect("session_detail", pk=draft.idea_session_id)
+    return _back_to_draft(draft)
+
+
+def _back_to_draft(draft):
+    """The idea page, scrolled to this draft's card."""
+    return redirect(reverse("session_detail", args=[draft.idea_session_id]) + f"#draft-card-{draft.pk}")
+
+
+@login_required
+@require_POST
+def unschedule_draft(request, pk):
+    draft = get_object_or_404(
+        PlatformDraft,
+        pk=pk,
+        user=request.user,
+    )
+
+    draft.scheduled_at = None
+    draft.status = "Approved" if draft.human_approved else "Needs review"
+    draft.save(update_fields=["scheduled_at", "status", "updated_at"])
+    messages.success(request, f"{draft.get_platform_display()} removed from your calendar. It's still approved.")
+
+    return _back_to_draft(draft)
 
 
 @login_required
@@ -293,46 +344,54 @@ def schedule_draft(request, pk):
 
     if not draft.human_approved:
         messages.error(request, "Approve this draft before scheduling it.")
-        return redirect("session_detail", pk=draft.idea_session_id)
+        return _back_to_draft(draft)
+
+    time_zone = request.POST.get("time_zone", "").strip() or "Asia/Kolkata"
+    try:
+        tz = ZoneInfo(time_zone)
+    except (ValueError, ZoneInfoNotFoundError):
+        messages.error(request, f"\"{time_zone}\" isn't a time zone we know. Pick one from the list, like Asia/Kolkata.")
+        return _back_to_draft(draft)
 
     try:
-        scheduled_at = datetime.fromisoformat(
-            request.POST.get("scheduled_at", "").strip()
-        )
-        time_zone = request.POST.get(
-            "time_zone",
-            "Asia/Kolkata",
-        ).strip() or "Asia/Kolkata"
+        scheduled_at = datetime.fromisoformat(request.POST.get("scheduled_at", "").strip())
+    except ValueError:
+        messages.error(request, "Enter a date and time to schedule this draft.")
+        return _back_to_draft(draft)
 
-        tz = ZoneInfo(time_zone)
+    if timezone.is_naive(scheduled_at):
+        scheduled_at = timezone.make_aware(scheduled_at, tz)
 
-        if timezone.is_naive(scheduled_at):
-            scheduled_at = timezone.make_aware(scheduled_at, tz)
-
-        if scheduled_at <= timezone.now():
-            raise ValueError("Schedule time must be in the future.")
-
-        draft.scheduled_at = scheduled_at
-        draft.time_zone = time_zone
-        draft.status = "Scheduled"
-        draft.save(
-            update_fields=[
-                "scheduled_at",
-                "time_zone",
-                "status",
-                "updated_at",
-            ]
-        )
-
-        messages.success(
+    # The picker works in whole minutes, so "now" is already a few seconds in the past.
+    if scheduled_at <= timezone.now():
+        now = timezone.localtime(timezone.now(), tz)
+        messages.error(
             request,
-            "Added to your calendar. This saves a schedule only; "
-            "it does not publish externally.",
+            f"That time has already passed. It's {now:%I:%M %p} on {now:%a, %d %b} in {time_zone}; "
+            "pick a time at least a minute from now.",
         )
-    except (ValueError, ZoneInfoNotFoundError):
-        messages.error(request, "Enter a valid date, time, and time zone.")
+        return _back_to_draft(draft)
 
-    return redirect("session_detail", pk=draft.idea_session_id)
+    draft.scheduled_at = scheduled_at
+    draft.time_zone = time_zone
+    draft.status = "Scheduled"
+    draft.save(
+        update_fields=[
+            "scheduled_at",
+            "time_zone",
+            "status",
+            "updated_at",
+        ]
+    )
+
+    messages.success(
+        request,
+        f"{draft.get_platform_display()} scheduled for "
+        f"{timezone.localtime(scheduled_at, tz):%a, %d %b %Y at %I:%M %p} ({time_zone}). "
+        "This saves a calendar entry only; it doesn't publish.",
+    )
+
+    return _back_to_draft(draft)
 
 
 @login_required
@@ -353,36 +412,53 @@ def regenerate_session(request, pk):
         )
         return redirect("session_detail", pk=pk)
 
+    if not ai_configured():
+        messages.info(request, "Demo mode: add GEMINI_API_KEY to .env to revise drafts with AI.")
+        return redirect("session_detail", pk=pk)
+
     brand, _ = BrandProfile.objects.get_or_create(user=request.user)
 
-    result = generate_content(
-        session.transcript,
-        brand.preferred_language,
-        brand,
-        instruction,
-    )
+    # Only the platforms the instruction names ("make the LinkedIn post shorter"); all of them if it names none.
+    named = platforms_in(instruction)
+    drafts = [
+        draft
+        for draft in session.drafts.filter(user=request.user)
+        if not named or draft.platform in named
+    ]
+    editable = {d.platform: d for d in drafts if not (d.edited_by_user or d.human_approved)}
 
-    session.brief = result.get("brief", session.brief)
-    session.save(update_fields=["brief", "updated_at"])
-
-    changed = 0
-
-    for draft in session.drafts.filter(user=request.user):
-        if draft.edited_by_user or draft.human_approved:
-            continue
-
-        draft.content = result["drafts"].get(draft.platform, draft.content)
-        draft.save(update_fields=["content", "updated_at"])
-        changed += 1
-
-    if result.get("mode") == "demo":
-        messages.info(request, "Demo mode: configure Gemini for AI revisions.")
-    else:
+    if not editable:
         messages.info(
             request,
-            f"Regenerated {changed} draft(s). "
-            "Edited and approved drafts were kept.",
+            "Those drafts are edited or approved, so they were kept as they are. "
+            "Edit them directly, or ask for a change to another draft.",
         )
+        return redirect("session_detail", pk=pk)
+
+    try:
+        revised = generate_drafts(
+            session.brief_data,
+            session.language,
+            brand,
+            platforms=tuple(editable),
+            transcript=session.transcript,
+            instruction=instruction,
+            current={p: d.content for p, d in editable.items()},
+        )
+    except GeminiError as exc:
+        messages.error(request, f"{exc} Your drafts are unchanged.")
+        return redirect("session_detail", pk=pk)
+
+    for platform, draft in editable.items():
+        draft.content = revised[platform]
+        draft.save(update_fields=["content", "updated_at"])
+
+    names = ", ".join(d.get_platform_display() for d in editable.values())
+    kept = len(drafts) - len(editable)
+    messages.success(
+        request,
+        f"Updated: {names}." + (f" {kept} edited or approved draft(s) were kept." if kept else ""),
+    )
 
     return redirect("session_detail", pk=pk)
 

@@ -26,3 +26,14 @@
 .brief-drawer .form-label{font-size:.8rem;font-weight:600}
 /* Pin the panel while the drafts scroll, on screens wide and tall enough to show it whole. */
 @media (min-width:992px) and (min-height:680px){.idea-panel{position:sticky;top:90px}}
+/* Brief review: keep the confirm button in view while editing a long brief. */
+@media (min-width:992px){.review-side{position:sticky;top:90px}}
+/* Draft cards: status badge, approved mark, scheduled state. */
+.draft-card{scroll-margin-top:90px}
+.draft-status{font-size:.72rem;font-weight:700;border-radius:20px;padding:3px 9px;background:#f1f2f6;color:#5b6378}
+.draft-status-needs-review{background:#fff4e0;color:#7a5115}
+.draft-status-approved{background:#e6f6ee;color:#1e6b4a}
+.draft-status-scheduled{background:#eceaff;color:#4643c9}
+.approved-mark{display:inline-flex;align-items:center;gap:5px;font-size:.85rem;font-weight:700;color:#1e6b4a;padding:0 6px}
+.schedule-set{background:#f4f3ff;border:1px solid #e3e1fd;color:#2d2a7a;font-size:.9rem}
+.vc-toasts{position:fixed;top:78px;right:18px;z-index:1080;width:min(420px,calc(100vw - 36px));display:flex;flex-direction:column;gap:8px}.vc-toasts .alert{margin:0;font-size:.88rem}

@@ -92,21 +92,39 @@ class ProfileSettingsForm(BootstrapFieldsMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.style_fields()
 
-from django import forms
+class BriefReviewForm(BootstrapFieldsMixin, forms.Form):
+    """The cleaned-up brief, one field each, so the creator can fix it before drafts are written."""
 
+    title = forms.CharField(max_length=180, required=False, label="Title")
+    hook = forms.CharField(max_length=300, label="Hook", help_text="The opening line that makes people stop scrolling.")
+    story = forms.CharField(label="Story", widget=forms.Textarea(attrs={"rows": 4}))
+    key_points = forms.CharField(label="Key points", help_text="One per line.", widget=forms.Textarea(attrs={"rows": 4}))
+    takeaway = forms.CharField(max_length=500, label="Takeaway")
+    audience = forms.CharField(max_length=300, label="Audience")
+    problem = forms.CharField(required=False, label="Problem", widget=forms.Textarea(attrs={"rows": 2}))
+    solution = forms.CharField(required=False, label="Solution", widget=forms.Textarea(attrs={"rows": 2}))
+    angle = forms.CharField(required=False, max_length=500, label="Angle")
+    cta = forms.CharField(max_length=300, label="Call to action")
 
-class BriefReviewForm(forms.Form):
-    title = forms.CharField(
-        max_length=160,
-        required=False,
-        widget=forms.TextInput(attrs={
-            "class": "form-control",
-            "placeholder": "Brief ka title",
-        }),
-    )
-    brief = forms.CharField(
-        widget=forms.Textarea(attrs={
-            "class": "form-control",
-            "rows": 8,
-        }),
-    )
+    BRIEF_FIELDS = ("hook", "story", "key_points", "takeaway", "audience", "problem", "solution", "angle", "cta")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.style_fields()
+
+    @classmethod
+    def initial_from(cls, session):
+        brief = session.brief_data
+        initial = {"title": session.title}
+        for field in cls.BRIEF_FIELDS:
+            value = brief.get(field, "")
+            initial[field] = "\n".join(value) if isinstance(value, list) else value
+        return initial
+
+    def brief(self, existing):
+        """The existing brief updated with the reviewed fields."""
+        brief = dict(existing)
+        for field in self.BRIEF_FIELDS:
+            brief[field] = self.cleaned_data[field].strip()
+        brief["key_points"] = [line.strip(" -•\t") for line in brief["key_points"].splitlines() if line.strip(" -•\t")]
+        return brief

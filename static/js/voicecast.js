@@ -178,7 +178,14 @@
         return;
       }
 
-      const utterance = new SpeechSynthesisUtterance(input.value);
+      // Reel scripts: read only the spoken lines, not timestamps or on-screen text.
+      const spoken = input.value
+        .split("\n")
+        .filter((line) => line.startsWith("VO:"))
+        .map((line) => line.slice(3).trim());
+      const utterance = new SpeechSynthesisUtterance(
+        spoken.length ? spoken.join(" ") : input.value
+      );
       utterance.lang = "en-IN";
       utterance.onend = () => {
         button.textContent = "Read script";
@@ -186,6 +193,58 @@
 
       button.textContent = "Stop reading";
       window.speechSynthesis.speak(utterance);
+    });
+  });
+
+  // Slow actions (Gemini calls): show progress and stop double submits.
+  document.querySelectorAll("form[data-loading-text]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      const button = event.submitter || form.querySelector("[type=submit]");
+      if (!button || form.dataset.submitting) return;
+      form.dataset.submitting = "true";
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      button.innerHTML =
+        '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' +
+        form.dataset.loadingText;
+    });
+  });
+
+  // Messages float at the top so they're seen even after jumping to a draft card.
+  // Successes and notes close by themselves; errors stay until closed.
+  document.querySelectorAll(".vc-toasts [data-autohide]").forEach((el) => {
+    setTimeout(() => window.bootstrap && bootstrap.Alert.getOrCreateInstance(el).close(), 7000);
+  });
+
+  // Schedule forms: stop times that have already passed, in the chosen time zone.
+  const nowIn = (zone) => {
+    try {
+      // sv-SE formats as "YYYY-MM-DD HH:MM:SS", which matches datetime-local values.
+      return new Date().toLocaleString("sv-SE", { timeZone: zone, hour12: false }).replace(" ", "T").slice(0, 16);
+    } catch (e) {
+      return null;
+    }
+  };
+  document.querySelectorAll("form.schedule-form").forEach((form) => {
+    const when = form.querySelector("[name=scheduled_at]");
+    const zone = form.querySelector("[name=time_zone]");
+    const check = () => {
+      const now = nowIn(zone.value.trim() || "Asia/Kolkata");
+      when.setCustomValidity("");
+      if (now) when.min = now;
+      if (now && when.value && when.value <= now) {
+        when.setCustomValidity("That time has already passed in " + zone.value + ". Pick a time at least a minute from now.");
+      }
+    };
+    when.addEventListener("input", check);
+    zone.addEventListener("change", check);
+    when.addEventListener("focus", check);
+    form.addEventListener("submit", (event) => {
+      check();
+      if (!form.checkValidity()) {
+        event.preventDefault();
+        form.reportValidity();
+      }
     });
   });
 })();
