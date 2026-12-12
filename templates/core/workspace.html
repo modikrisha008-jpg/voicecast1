@@ -20,14 +20,25 @@
           {% csrf_token %}
 
           <div class="row g-3">
-            <div class="col-md-8">
+            <div class="col-12">
               <label for="{{ form.title.id_for_label }}" class="form-label">
                 {{ form.title.label }}
               </label>
               {{ form.title }}
             </div>
 
-            <div class="col-md-4">
+            <div class="col-md-7">
+              <label for="{{ form.brand_voice.id_for_label }}" class="form-label">
+                Brand voice
+              </label>
+              {{ form.brand_voice }}
+              <div class="form-text">
+                Drafts follow this voice's tone, phrases and examples.
+                <a href="{% url 'brand_create' %}">Add a voice</a>
+              </div>
+            </div>
+
+            <div class="col-md-5">
               <label for="{{ form.language.id_for_label }}" class="form-label">
                 Language
               </label>
@@ -135,4 +146,19 @@
 
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{{ voice_languages|json_script:"voice-languages" }}
+<script>
+  // Picking a voice switches the language to that voice's usual language; it can still be changed.
+  (() => {
+    const languages = JSON.parse(document.getElementById("voice-languages").textContent);
+    const voice = document.getElementById("{{ form.brand_voice.id_for_label }}");
+    const language = document.getElementById("{{ form.language.id_for_label }}");
+    voice.addEventListener("change", () => {
+      if (languages[voice.value]) language.value = languages[voice.value];
+    });
+  })();
+</script>
 {% endblock %}

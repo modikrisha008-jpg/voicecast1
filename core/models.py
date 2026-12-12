@@ -14,8 +14,9 @@ class Profile(models.Model):
 
 class BrandProfile(models.Model):
     LANGUAGES = [("English", "English"), ("Hindi", "Hindi"), ("Hinglish", "Hinglish")]
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="brand_profile")
-    brand_name = models.CharField(max_length=140, blank=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="brand_profiles")
+    brand_name = models.CharField(max_length=140, blank=True, verbose_name="Voice name", help_text="For example: Personal brand, Company page, Tech tips.")
+    is_default = models.BooleanField(default=False, verbose_name="Use this voice by default for new ideas")
     target_audience = models.CharField(max_length=240, blank=True)
     content_focus = models.CharField(max_length=240, blank=True)
     preferred_language = models.CharField(max_length=20, choices=LANGUAGES, default="English")
@@ -28,8 +29,26 @@ class BrandProfile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        ordering = ["-is_default", "brand_name", "pk"]
+
     def __str__(self):
-        return self.brand_name or f"{self.user}'s brand voice"
+        return self.brand_name or "Untitled voice"
+
+    @classmethod
+    def default_for(cls, user):
+        """The user's default voice: the one marked default, else the oldest, else a new one."""
+        voices = cls.objects.filter(user=user)
+        voice = voices.filter(is_default=True).first() or voices.order_by("pk").first()
+        if voice is None:
+            voice = cls.objects.create(user=user, brand_name="My brand voice", is_default=True)
+        return voice
+
+    def make_default(self):
+        BrandProfile.objects.filter(user=self.user).exclude(pk=self.pk).update(is_default=False)
+        if not self.is_default:
+            self.is_default = True
+            self.save(update_fields=["is_default", "updated_at"])
 
 class IdeaSession(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="idea_sessions")
@@ -40,12 +59,18 @@ class IdeaSession(models.Model):
     max_length=20,
     default="English",
 )
+    brand_voice = models.ForeignKey("BrandProfile", null=True, blank=True, on_delete=models.SET_NULL, related_name="sessions")
     archived = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-updated_at"]
+
+    @property
+    def voice(self):
+        """The voice to write this idea's drafts in; the default if none was picked or it was deleted."""
+        return self.brand_voice or BrandProfile.default_for(self.user)
 
     def __str__(self):
         return self.title
