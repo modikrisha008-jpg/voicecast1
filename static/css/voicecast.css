@@ -36,3 +36,4 @@
 .draft-status-scheduled{background:#eceaff;color:#4643c9}
 .approved-mark{display:inline-flex;align-items:center;gap:5px;font-size:.85rem;font-weight:700;color:#1e6b4a;padding:0 6px}
 .schedule-set{background:#f4f3ff;border:1px solid #e3e1fd;color:#2d2a7a;font-size:.9rem}
+.vc-toasts{position:fixed;top:78px;right:18px;z-index:1080;width:min(420px,calc(100vw - 36px));display:flex;flex-direction:column;gap:8px}.vc-toasts .alert{margin:0;font-size:.88rem}

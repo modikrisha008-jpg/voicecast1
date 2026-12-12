@@ -209,4 +209,42 @@
         form.dataset.loadingText;
     });
   });
+
+  // Messages float at the top so they're seen even after jumping to a draft card.
+  // Successes and notes close by themselves; errors stay until closed.
+  document.querySelectorAll(".vc-toasts [data-autohide]").forEach((el) => {
+    setTimeout(() => window.bootstrap && bootstrap.Alert.getOrCreateInstance(el).close(), 7000);
+  });
+
+  // Schedule forms: stop times that have already passed, in the chosen time zone.
+  const nowIn = (zone) => {
+    try {
+      // sv-SE formats as "YYYY-MM-DD HH:MM:SS", which matches datetime-local values.
+      return new Date().toLocaleString("sv-SE", { timeZone: zone, hour12: false }).replace(" ", "T").slice(0, 16);
+    } catch (e) {
+      return null;
+    }
+  };
+  document.querySelectorAll("form.schedule-form").forEach((form) => {
+    const when = form.querySelector("[name=scheduled_at]");
+    const zone = form.querySelector("[name=time_zone]");
+    const check = () => {
+      const now = nowIn(zone.value.trim() || "Asia/Kolkata");
+      when.setCustomValidity("");
+      if (now) when.min = now;
+      if (now && when.value && when.value <= now) {
+        when.setCustomValidity("That time has already passed in " + zone.value + ". Pick a time at least a minute from now.");
+      }
+    };
+    when.addEventListener("input", check);
+    zone.addEventListener("change", check);
+    when.addEventListener("focus", check);
+    form.addEventListener("submit", (event) => {
+      check();
+      if (!form.checkValidity()) {
+        event.preventDefault();
+        form.reportValidity();
+      }
+    });
+  });
 })();

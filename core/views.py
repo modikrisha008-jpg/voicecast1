@@ -346,43 +346,50 @@ def schedule_draft(request, pk):
         messages.error(request, "Approve this draft before scheduling it.")
         return _back_to_draft(draft)
 
+    time_zone = request.POST.get("time_zone", "").strip() or "Asia/Kolkata"
     try:
-        scheduled_at = datetime.fromisoformat(
-            request.POST.get("scheduled_at", "").strip()
-        )
-        time_zone = request.POST.get(
-            "time_zone",
-            "Asia/Kolkata",
-        ).strip() or "Asia/Kolkata"
-
         tz = ZoneInfo(time_zone)
-
-        if timezone.is_naive(scheduled_at):
-            scheduled_at = timezone.make_aware(scheduled_at, tz)
-
-        if scheduled_at <= timezone.now():
-            raise ValueError("Schedule time must be in the future.")
-
-        draft.scheduled_at = scheduled_at
-        draft.time_zone = time_zone
-        draft.status = "Scheduled"
-        draft.save(
-            update_fields=[
-                "scheduled_at",
-                "time_zone",
-                "status",
-                "updated_at",
-            ]
-        )
-
-        messages.success(
-            request,
-            f"{draft.get_platform_display()} scheduled for "
-            f"{timezone.localtime(scheduled_at, tz):%a, %d %b %Y at %I:%M %p} ({time_zone}). "
-            "This saves a calendar entry only; it doesn't publish.",
-        )
     except (ValueError, ZoneInfoNotFoundError):
-        messages.error(request, "Enter a valid date, time, and time zone.")
+        messages.error(request, f"\"{time_zone}\" isn't a time zone we know. Pick one from the list, like Asia/Kolkata.")
+        return _back_to_draft(draft)
+
+    try:
+        scheduled_at = datetime.fromisoformat(request.POST.get("scheduled_at", "").strip())
+    except ValueError:
+        messages.error(request, "Enter a date and time to schedule this draft.")
+        return _back_to_draft(draft)
+
+    if timezone.is_naive(scheduled_at):
+        scheduled_at = timezone.make_aware(scheduled_at, tz)
+
+    # The picker works in whole minutes, so "now" is already a few seconds in the past.
+    if scheduled_at <= timezone.now():
+        now = timezone.localtime(timezone.now(), tz)
+        messages.error(
+            request,
+            f"That time has already passed. It's {now:%I:%M %p} on {now:%a, %d %b} in {time_zone}; "
+            "pick a time at least a minute from now.",
+        )
+        return _back_to_draft(draft)
+
+    draft.scheduled_at = scheduled_at
+    draft.time_zone = time_zone
+    draft.status = "Scheduled"
+    draft.save(
+        update_fields=[
+            "scheduled_at",
+            "time_zone",
+            "status",
+            "updated_at",
+        ]
+    )
+
+    messages.success(
+        request,
+        f"{draft.get_platform_display()} scheduled for "
+        f"{timezone.localtime(scheduled_at, tz):%a, %d %b %Y at %I:%M %p} ({time_zone}). "
+        "This saves a calendar entry only; it doesn't publish.",
+    )
 
     return _back_to_draft(draft)
 
