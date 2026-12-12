@@ -178,7 +178,14 @@
         return;
       }
 
-      const utterance = new SpeechSynthesisUtterance(input.value);
+      // Reel scripts: read only the spoken lines, not timestamps or on-screen text.
+      const spoken = input.value
+        .split("\n")
+        .filter((line) => line.startsWith("VO:"))
+        .map((line) => line.slice(3).trim());
+      const utterance = new SpeechSynthesisUtterance(
+        spoken.length ? spoken.join(" ") : input.value
+      );
       utterance.lang = "en-IN";
       utterance.onend = () => {
         button.textContent = "Read script";
@@ -186,6 +193,20 @@
 
       button.textContent = "Stop reading";
       window.speechSynthesis.speak(utterance);
+    });
+  });
+
+  // Slow actions (Gemini calls): show progress and stop double submits.
+  document.querySelectorAll("form[data-loading-text]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      const button = event.submitter || form.querySelector("[type=submit]");
+      if (!button || form.dataset.submitting) return;
+      form.dataset.submitting = "true";
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      button.innerHTML =
+        '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' +
+        form.dataset.loadingText;
     });
   });
 })();

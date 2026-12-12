@@ -37,7 +37,7 @@
         Full brief and transcript
       </button>
 
-      <form method="post" action="{% url 'regenerate_session' session.pk %}" class="voice-edit">
+      <form method="post" action="{% url 'regenerate_session' session.pk %}" class="voice-edit" data-loading-text="Updating…">
         {% csrf_token %}
         <label for="voice-instruction" class="section-kicker">ASK FOR A CHANGE</label>
         <div class="voice-edit-row">

@@ -26,3 +26,5 @@
 .brief-drawer .form-label{font-size:.8rem;font-weight:600}
 /* Pin the panel while the drafts scroll, on screens wide and tall enough to show it whole. */
 @media (min-width:992px) and (min-height:680px){.idea-panel{position:sticky;top:90px}}
+/* Brief review: keep the confirm button in view while editing a long brief. */
+@media (min-width:992px){.review-side{position:sticky;top:90px}}

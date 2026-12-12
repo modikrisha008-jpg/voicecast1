@@ -1,32 +1,54 @@
 {% extends "base.html" %}
 
+{% block title %}Review your brief · VoiceCast{% endblock %}
+
 {% block content %}
-<div class="container py-5">
-  <div class="mx-auto" style="max-width: 760px;">
-    <h1 class="mb-2">Review your brief</h1>
-    <p class="text-muted">
-      Drafts banane se pehle brief ko edit karke apni baat sahi kar lo.
+<div class="container-xl app-page py-4 py-lg-5">
+  <div class="page-heading">
+    <a class="back-link" href="{% url 'history' %}">← Library</a>
+    <div class="section-kicker mt-3">STEP 2 OF 3 · YOUR BRIEF</div>
+    <h1 class="page-title">Check the brief before we write.</h1>
+    <p class="text-muted mb-0">
+      We cleaned up your brain-dump into the points below. Fix anything that's off:
+      every draft is written from this brief, not from the raw transcript.
     </p>
-
-    <form method="post">
-      {% csrf_token %}
-
-      <div class="mb-3">
-        <label class="form-label" for="{{ form.title.id_for_label }}">Title</label>
-        {{ form.title }}
-        {{ form.title.errors }}
-      </div>
-
-      <div class="mb-3">
-        <label class="form-label" for="{{ form.brief.id_for_label }}">Brief</label>
-        {{ form.brief }}
-        {{ form.brief.errors }}
-      </div>
-
-      <button class="btn btn-primary" type="submit">
-        Confirm brief and create drafts
-      </button>
-    </form>
   </div>
+
+  <form method="post" class="row g-4 mt-1" data-loading-text="Writing your drafts…">
+    {% csrf_token %}
+
+    <div class="col-lg-8">
+      <div class="panel-card d-flex flex-column gap-3">
+        {% if form.non_field_errors %}<div class="alert alert-danger mb-0">{{ form.non_field_errors }}</div>{% endif %}
+
+        {% for field in form %}
+          <div>
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="panel-card d-flex flex-column gap-3 review-side">
+        <div>
+          <div class="section-kicker">NEXT</div>
+          <h2 class="panel-title">Four drafts from this brief</h2>
+          <p class="small text-muted mt-2 mb-0">
+            LinkedIn post, X thread, Reel script and blog post, each written for its platform.
+            It takes about 10–20 seconds.
+          </p>
+        </div>
+        <button class="btn btn-primary vc-btn-primary" type="submit">Confirm brief and create drafts</button>
+        <details>
+          <summary class="small fw-semibold">Your original transcript</summary>
+          <p class="transcript-box mt-2 mb-0">{{ session.transcript }}</p>
+        </details>
+      </div>
+    </div>
+  </form>
 </div>
 {% endblock %}
