@@ -1,3 +1,5 @@
+import ast
+
 from django.conf import settings
 from django.db import models
 
@@ -47,6 +49,18 @@ class IdeaSession(models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def brief_data(self):
+        """The brief as a dict. Briefs saved from the review page are stored as the
+        text of a Python dict, so read those back as a dict too."""
+        if isinstance(self.brief, dict):
+            return self.brief
+        try:
+            value = ast.literal_eval(self.brief or "{}")
+        except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+            return {}
+        return value if isinstance(value, dict) else {}
 
 class PlatformDraft(models.Model):
     PLATFORMS = [("linkedin", "LinkedIn"), ("x", "X thread"), ("instagram", "Reel script"), ("blog", "Blog post")]

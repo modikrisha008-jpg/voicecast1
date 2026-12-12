@@ -16,6 +16,7 @@ urlpatterns = [
     path("app/account/delete/", views.delete_account, name="delete_account"),
     path("app/idea/<int:pk>/", views.session_detail, name="session_detail"),
     path("app/idea/<int:pk>/revise/", views.regenerate_session, name="regenerate_session"),
+    path("app/idea/<int:pk>/brief/", views.update_brief, name="update_brief"),
     path("app/idea/<int:pk>/archive/", views.toggle_archive, name="toggle_archive"),
     path("app/idea/<int:pk>/delete/", views.delete_session, name="delete_session"),
     path("app/draft/<int:pk>/save/", views.update_draft, name="update_draft"),

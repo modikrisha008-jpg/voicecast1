@@ -213,6 +213,27 @@ def session_detail(request, pk):
 
 @login_required
 @require_POST
+def update_brief(request, pk):
+    session = get_object_or_404(
+        IdeaSession,
+        pk=pk,
+        user=request.user,
+    )
+
+    brief = dict(session.brief_data)
+
+    for field in ("audience", "problem", "solution", "angle"):
+        brief[field] = request.POST.get(field, "").strip()[:2000]
+
+    session.brief = brief
+    session.save(update_fields=["brief", "updated_at"])
+    messages.success(request, "Brief saved.")
+
+    return redirect("session_detail", pk=session.pk)
+
+
+@login_required
+@require_POST
 def update_draft(request, pk):
     draft = get_object_or_404(
         PlatformDraft,
