@@ -38,3 +38,5 @@
 .schedule-set{background:#f4f3ff;border:1px solid #e3e1fd;color:#2d2a7a;font-size:.9rem}
 .vc-toasts{position:fixed;top:78px;right:18px;z-index:1080;width:min(420px,calc(100vw - 36px));display:flex;flex-direction:column;gap:8px}.vc-toasts .alert{margin:0;font-size:.88rem}
 .voice-card.is-default{border-color:#cfcdfb;box-shadow:0 0 0 3px #716df012}.voice-default{flex:none;border-radius:30px;padding:4px 10px;background:#f1f0ff;color:var(--primary);font-size:.7rem;font-weight:750}.voice-facts{margin:0 0 12px;font-size:.84rem}.voice-facts dt{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:#8a91a4;font-weight:700;margin-top:8px}.voice-facts dd{margin:2px 0 0;color:#4d566d}.idea-voice{font-size:.78rem;color:#7c8398;margin-top:2px}.idea-voice a{color:var(--primary);text-decoration:none;font-weight:600}
+/* Keep the footer at the bottom of the window on short pages. */
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}#main{flex:1 0 auto}.vc-footer{flex-shrink:0}
