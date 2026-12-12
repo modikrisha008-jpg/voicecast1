@@ -8,7 +8,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -227,7 +227,7 @@ def session_detail(request, pk):
         user=request.user,
     )
 
-    drafts = session.drafts.filter(user=request.user)
+    drafts = list(session.drafts.filter(user=request.user))
 
     return render(
         request,
@@ -235,6 +235,7 @@ def session_detail(request, pk):
         {
             "session": session,
             "drafts": drafts,
+            "approved_count": sum(1 for draft in drafts if draft.human_approved),
         },
     )
 
@@ -307,7 +308,29 @@ def update_draft(request, pk):
     else:
         messages.error(request, "Please check the draft and try again.")
 
-    return redirect("session_detail", pk=draft.idea_session_id)
+    return _back_to_draft(draft)
+
+
+def _back_to_draft(draft):
+    """The idea page, scrolled to this draft's card."""
+    return redirect(reverse("session_detail", args=[draft.idea_session_id]) + f"#draft-card-{draft.pk}")
+
+
+@login_required
+@require_POST
+def unschedule_draft(request, pk):
+    draft = get_object_or_404(
+        PlatformDraft,
+        pk=pk,
+        user=request.user,
+    )
+
+    draft.scheduled_at = None
+    draft.status = "Approved" if draft.human_approved else "Needs review"
+    draft.save(update_fields=["scheduled_at", "status", "updated_at"])
+    messages.success(request, f"{draft.get_platform_display()} removed from your calendar. It's still approved.")
+
+    return _back_to_draft(draft)
 
 
 @login_required
@@ -321,7 +344,7 @@ def schedule_draft(request, pk):
 
     if not draft.human_approved:
         messages.error(request, "Approve this draft before scheduling it.")
-        return redirect("session_detail", pk=draft.idea_session_id)
+        return _back_to_draft(draft)
 
     try:
         scheduled_at = datetime.fromisoformat(
@@ -354,13 +377,14 @@ def schedule_draft(request, pk):
 
         messages.success(
             request,
-            "Added to your calendar. This saves a schedule only; "
-            "it does not publish externally.",
+            f"{draft.get_platform_display()} scheduled for "
+            f"{timezone.localtime(scheduled_at, tz):%a, %d %b %Y at %I:%M %p} ({time_zone}). "
+            "This saves a calendar entry only; it doesn't publish.",
         )
     except (ValueError, ZoneInfoNotFoundError):
         messages.error(request, "Enter a valid date, time, and time zone.")
 
-    return redirect("session_detail", pk=draft.idea_session_id)
+    return _back_to_draft(draft)
 
 
 @login_required

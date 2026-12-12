@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load tz %}
 {% block title %}{{ session.title }} · VoiceCast{% endblock %}
 {% block content %}<div class="container-xl app-page py-4 py-lg-5"><div class="d-flex justify-content-between gap-3 flex-wrap"><div><a class="back-link" href="{% url 'history' %}">← Library</a><div class="section-kicker mt-3">YOUR IDEA</div><h1 class="page-title">{{ session.title }}</h1><p class="text-muted">Saved {{ session.updated_at|date:'M j, Y · g:i A' }}</p></div><div class="d-flex gap-2 align-items-start"><form method="post" action="{% url 'toggle_archive' session.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">{% if session.archived %}Restore{% else %}Archive{% endif %}</button></form><form method="post" action="{% url 'delete_session' session.pk %}" onsubmit="return confirm('Delete this idea and its drafts?');">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Delete</button></form></div></div>
 <div class="row g-4">
@@ -86,6 +87,84 @@
     </div>
     {% endwith %}
   </div>
-<div class="col-lg-8"><div class="drafts-header"><div><div class="section-kicker">FOUR STARTING POINTS</div><h2 class="panel-title">Review, edit, make it yours.</h2></div><span class="status-pill">Needs your review</span></div>
-{% for draft in drafts %}<article class="draft-card"><div class="draft-head"><div><span class="platform-chip platform-{{ draft.platform }}">{{ draft.get_platform_display }}</span><span class="status-text">{{ draft.status }}</span></div><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-link text-decoration-none" data-copy-target="draft-{{ draft.pk }}">Copy</button>{% if draft.platform == 'instagram' %}<button type="button" class="btn btn-sm btn-link text-decoration-none" data-speak-target="draft-{{ draft.pk }}">Read script</button>{% endif %}</div></div><form method="post" action="{% url 'update_draft' draft.pk %}">{% csrf_token %}<label class="visually-hidden" for="draft-{{ draft.pk }}">{{ draft.get_platform_display }} draft</label><textarea class="form-control draft-editor" id="draft-{{ draft.pk }}" name="content" rows="8">{{ draft.content }}</textarea><div class="d-flex justify-content-between align-items-center mt-2"><small class="text-muted"><span data-count-for="draft-{{ draft.pk }}">{{ draft.content|length }} characters</span> · Edited drafts will not be overwritten</small><div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" name="action" value="save">Save edit</button><button class="btn btn-primary vc-btn-primary btn-sm" name="action" value="approve">Approve</button></div></div></form>
-{% if draft.human_approved %}<form method="post" action="{% url 'schedule_draft' draft.pk %}" class="schedule-row mt-3">{% csrf_token %}<label class="form-label small mb-1" for="schedule-{{ draft.pk }}">Add to calendar</label><div class="row g-2"><div class="col-md-6"><input class="form-control form-control-sm" type="datetime-local" id="schedule-{{ draft.pk }}" name="scheduled_at" required></div><div class="col-md-3"><input class="form-control form-control-sm" name="time_zone" value="Asia/Kolkata" aria-label="Time zone"></div><div class="col-md-3"><button class="btn btn-outline-primary btn-sm w-100" type="submit">Schedule</button></div></div><small class="text-muted">Calendar only; external publishing is not connected.</small></form>{% endif %}</article>{% empty %}<div class="empty-state"><h3>No drafts found</h3><p>Return to the workspace to create drafts.</p><a href="{% url 'workspace' %}" class="btn btn-primary vc-btn-primary">Create drafts</a></div>{% endfor %}</div></div></div>{% endblock %}
+<div class="col-lg-8"><div class="drafts-header"><div><div class="section-kicker">FOUR STARTING POINTS</div><h2 class="panel-title">Review, edit, make it yours.</h2></div><span class="status-pill{% if drafts and approved_count == drafts|length %} status-scheduled{% endif %}">{% if drafts and approved_count == drafts|length %}All {{ approved_count }} approved{% else %}{{ approved_count }} of {{ drafts|length }} approved{% endif %}</span></div>
+<datalist id="time-zones">
+  <option value="Asia/Kolkata"></option><option value="UTC"></option><option value="Europe/London"></option>
+  <option value="America/New_York"></option><option value="America/Los_Angeles"></option><option value="Asia/Singapore"></option>
+  <option value="Asia/Dubai"></option><option value="Australia/Sydney"></option>
+</datalist>
+{% for draft in drafts %}
+<article class="draft-card" id="draft-card-{{ draft.pk }}">
+  <div class="draft-head">
+    <div class="d-flex align-items-center gap-2">
+      <span class="platform-chip platform-{{ draft.platform }}">{{ draft.get_platform_display }}</span>
+      <span class="draft-status draft-status-{{ draft.status|slugify }}">{{ draft.status }}</span>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-link text-decoration-none" data-copy-target="draft-{{ draft.pk }}">Copy</button>
+      {% if draft.platform == 'instagram' %}<button type="button" class="btn btn-sm btn-link text-decoration-none" data-speak-target="draft-{{ draft.pk }}">Read script</button>{% endif %}
+    </div>
+  </div>
+
+  <form method="post" action="{% url 'update_draft' draft.pk %}">
+    {% csrf_token %}
+    <label class="visually-hidden" for="draft-{{ draft.pk }}">{{ draft.get_platform_display }} draft</label>
+    <textarea class="form-control draft-editor" id="draft-{{ draft.pk }}" name="content" rows="8">{{ draft.content }}</textarea>
+    <div class="d-flex justify-content-between align-items-center gap-2 mt-2 flex-wrap">
+      <small class="text-muted">
+        <span data-count-for="draft-{{ draft.pk }}">{{ draft.content|length }} characters</span>
+        {% if draft.human_approved %}· Changing the text sends it back for review{% else %}· Edited drafts will not be overwritten{% endif %}
+      </small>
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-outline-secondary btn-sm" name="action" value="save">Save edit</button>
+        {% if draft.human_approved %}
+          <span class="approved-mark">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5l3 3 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Approved
+          </span>
+        {% else %}
+          <button class="btn btn-primary vc-btn-primary btn-sm" name="action" value="approve">Approve</button>
+        {% endif %}
+      </div>
+    </div>
+  </form>
+
+  {% if draft.human_approved %}
+    {% if draft.status == "Scheduled" and draft.scheduled_at %}
+      <div class="schedule-row schedule-set mt-3">
+        <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+          <div class="d-flex align-items-center gap-2">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Scheduled for <strong>{{ draft.scheduled_at|timezone:draft.time_zone|date:"D, j M Y" }} at {{ draft.scheduled_at|timezone:draft.time_zone|date:"g:i A" }}</strong> <span class="text-muted">({{ draft.time_zone }})</span></span>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-link btn-sm p-0" data-bs-toggle="collapse" data-bs-target="#reschedule-{{ draft.pk }}" aria-expanded="false" aria-controls="reschedule-{{ draft.pk }}">Change</button>
+            <form method="post" action="{% url 'unschedule_draft' draft.pk %}">
+              {% csrf_token %}
+              <button class="btn btn-link btn-sm p-0 text-danger">Remove</button>
+            </form>
+          </div>
+        </div>
+        <div class="collapse" id="reschedule-{{ draft.pk }}">
+          {% include "core/_schedule_form.html" with button="Save new time" %}
+        </div>
+      </div>
+    {% else %}
+      <div class="schedule-row mt-3">
+        <div class="small fw-semibold mb-1">Add to calendar</div>
+        {% include "core/_schedule_form.html" with button="Add to calendar" %}
+      </div>
+    {% endif %}
+  {% endif %}
+</article>
+{% empty %}
+<div class="empty-state">
+  <h3>No drafts found</h3>
+  <p>Return to the workspace to create drafts.</p>
+  <a href="{% url 'workspace' %}" class="btn btn-primary vc-btn-primary">Create drafts</a>
+</div>
+{% endfor %}
+</div>
+</div>
+</div>
+{% endblock %}
